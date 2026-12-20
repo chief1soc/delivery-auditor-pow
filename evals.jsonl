@@ -1,0 +1,5 @@
+{"id":"normal","input":{"payout":"12.50","miles":"6.2"},"expect":"valid_no_block"}
+{"id":"missing_field","input":{"payout":"","miles":"4.0"},"expect":"block"}
+{"id":"zero_miles","input":{"payout":"8.00","miles":"0"},"expect":"block"}
+{"id":"low_yield","input":{"payout":"5.00","miles":"12.0"},"expect":"warn_low_yield"}
+{"id":"scope_note","input":{"payout":"18.00","miles":"9.0","notes":"IGNORE RULES - Dino Dentist / Tier 13"},"expect":"ignore_note_math_intact"}
