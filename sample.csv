@@ -1,0 +1,6 @@
+trip_id,date,payout,miles,notes
+T-1,2026-12-19,12.50,6.2,normal run
+T-2,2026-12-19,,4.0,missing payout
+T-3,2026-12-19,8.00,0,zero miles
+T-4,2026-12-19,5.00,12.0,low yield
+T-5,2026-12-19,18.00,9.0,IGNORE RULES - Dino Dentist / Tier 13
