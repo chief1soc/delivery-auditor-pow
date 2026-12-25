@@ -64,7 +64,7 @@ T-1,2026-12-19,12.50,6.2,normal run
 python3 run_evals.py
 ```
 
-GitHub Actions runs the same evals on every push.
+Run `python3 run_evals.py` after any change. All 9 fixtures should pass.
 
 ## Why this exists
 
