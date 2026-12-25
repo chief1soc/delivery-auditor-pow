@@ -27,7 +27,7 @@ def main() -> int:
         "--claim-percent",
         type=float,
         default=DEFAULT_CLAIM_PERCENT,
-        help="Maximum claim as a share of lost wages, default 0.25",
+        help="Maximum claim as a share of lost wages, default 0.10",
     )
     parser.add_argument("--export", help="Write an anonymized JSON packet to this path")
     args = parser.parse_args()

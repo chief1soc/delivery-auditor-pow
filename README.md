@@ -8,7 +8,7 @@ It does not open Uber or DoorDash, and it does not overlay those apps. You feed 
 
 ## 30-second explanation
 
-A San Antonio offer said 4.1 miles for $6.09. The drive was 10.16 miles and paid about $6.40. Pay barely moved, miles more than doubled. True Miles flags that gap, shows the lost wages, and keeps any claim from paying more than 25% of those lost wages.
+A San Antonio offer said 4.1 miles for $6.09. The drive was 10.16 miles and paid about $6.40. Pay barely moved, miles more than doubled. True Miles flags that gap, shows the lost wages, and keeps any claim from paying more than 10% of those lost wages.
 
 ## What it does
 
@@ -85,12 +85,12 @@ Phantom-mileage math also reports extra miles, quoted `$ / mi`, effective `$ / m
 
 `ledger.py` tracks a discrepancy credit through `pending_review` → `verified` → `redeemable` → `paid_out`. Verification needs corroboration and respects daily and weekly caps.
 
-A claim cannot exceed 25% of that trip's lost wages. On the San Antonio sample, lost wages are `$8.69`, so the claim cap is `$2.17`. A `$2.18` claim is rejected. This is a local record only. It does not send money.
+A claim cannot exceed 10% of that trip's lost wages. On the San Antonio sample, lost wages are `$8.69`, so the claim cap is `$0.87`. A `$0.88` claim is rejected. This is a local record only. It does not send money.
 
 Change the cap with:
 
 ```bash
-python3 watch.py sample.csv --claim-percent 0.10
+python3 watch.py sample.csv --claim-percent 0.25
 ```
 
 ## Evals

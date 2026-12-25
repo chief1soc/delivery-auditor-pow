@@ -89,12 +89,12 @@ def ledger_case_passed(expect: str) -> bool:
             "paid_out",
         ]
     if expect == "ledger_claim_cap":
-        cap = claim_cap(8.69, 0.25)
-        entry = new_entry("T-SA", lost_wages=8.69, claim_percent=0.25)
+        cap = claim_cap(8.69, 0.10)
+        entry = new_entry("T-SA", lost_wages=8.69, claim_percent=0.10)
         try:
-            new_entry("T-SA", lost_wages=8.69, claim_percent=0.25, requested_credit=2.18)
+            new_entry("T-SA", lost_wages=8.69, claim_percent=0.10, requested_credit=0.88)
         except LedgerError:
-            return cap == 2.17 and entry["credit_usd"] == 2.17 and entry["claim_cap_usd"] == 2.17
+            return cap == 0.87 and entry["credit_usd"] == 0.87 and entry["claim_cap_usd"] == 0.87
         return False
     return False
 
