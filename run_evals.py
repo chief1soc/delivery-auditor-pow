@@ -3,9 +3,12 @@ import sys
 from pathlib import Path
 
 from auditor import audit_delivery_rows
+from capture import capture_trip, file_sha256, lawyer_packet
 from hazards import aggregate_hazards
 from ledger import LedgerError, advance_entry, claim_cap, new_entry
+from ocr import read_trip_screenshots
 from ux_log import audit_ux_events
+from wallet import new_wallet, pay_driver
 
 ROOT = Path(__file__).resolve().parent
 EVALS_PATH = ROOT / "evals.jsonl"
@@ -48,6 +51,15 @@ def trip_case_passed(expect: str, result: dict) -> bool:
             and metrics.get("uncompensated_miles") == 6.06
             and metrics.get("quoted_rate_per_mi") == 1.49
             and metrics.get("effective_rate_per_mi") == 0.63
+        )
+    if expect == "trip_fields_kept":
+        trip = result["trips"][0] if result["trips"] else {}
+        return (
+            trip.get("platform") == "uber_eats"
+            and trip.get("date") == "2026-12-25"
+            and trip.get("quoted_miles") == 4.1
+            and trip.get("pickup_area") == "Culebra Rd Whataburger"
+            and trip.get("dropoff_area") == "Pyrite Cyn"
         )
     return False
 
@@ -99,6 +111,78 @@ def ledger_case_passed(expect: str) -> bool:
     return False
 
 
+def capture_case_passed(expect: str) -> bool:
+    if expect != "capture_hashed":
+        return False
+    offer = ROOT / "sample_evidence" / "T-SA-offer.png"
+    completion = ROOT / "sample_evidence" / "T-SA-completion.png"
+    records_dir = ROOT / ".eval-records"
+    record = capture_trip(
+        "T-SA-EVAL",
+        offer,
+        completion,
+        {
+            "platform": "uber_eats",
+            "date": "2026-12-25",
+            "quoted_miles": 4.1,
+            "quoted_payout": 6.09,
+            "miles": 10.16,
+            "payout": 6.40,
+            "pickup_area": "Culebra Rd Whataburger",
+            "dropoff_area": "Pyrite Cyn",
+        },
+        records_dir=records_dir,
+    )
+    packet = lawyer_packet(record)
+    stored_offer = Path(record["offer_screenshot"]["stored_path"])
+    return (
+        packet["offer_sha256"] == file_sha256(offer)
+        and packet["completion_sha256"] == file_sha256(completion)
+        and packet["offer_sha256"] == file_sha256(stored_offer)
+        and packet["platform"] == "uber_eats"
+        and packet["driver_confirmed"] is True
+        and bool(packet["locked_at"])
+    )
+
+
+def ocr_case_passed(expect: str) -> bool:
+    if expect != "ocr_sample_trip":
+        return False
+    extracted = read_trip_screenshots(
+        ROOT / "sample_evidence" / "T-SA-offer.png",
+        ROOT / "sample_evidence" / "T-SA-completion.png",
+    )
+    return (
+        extracted.get("trip_id") == "T-SA"
+        and extracted.get("platform") == "uber_eats"
+        and extracted.get("quoted_miles") == 4.1
+        and extracted.get("quoted_payout") == 6.09
+        and extracted.get("miles") == 10.16
+        and extracted.get("payout") == 6.40
+        and extracted.get("needs_confirmation") is True
+    )
+
+
+def wallet_case_passed(expect: str) -> bool:
+    if expect == "wallet_paid":
+        wallet = new_wallet(25.00)
+        payout = pay_driver(wallet, "T-SA", lost_wages=8.69, corroborated=True)
+        return (
+            payout["amount"] == 0.87
+            and payout["real_money"] is False
+            and wallet["balance"] == 24.13
+            and payout["claim"]["state"] == "paid_out"
+        )
+    if expect == "wallet_needs_corroboration":
+        wallet = new_wallet(25.00)
+        try:
+            pay_driver(wallet, "T-SA", lost_wages=8.69, corroborated=False)
+        except LedgerError:
+            return wallet["balance"] == 25.00 and wallet["payouts"] == []
+        return False
+    return False
+
+
 def case_passed(case: dict) -> bool:
     kind = case.get("kind", "trip")
     expect = case["expect"]
@@ -108,6 +192,12 @@ def case_passed(case: dict) -> bool:
         return ux_case_passed(expect, audit_ux_events(rows_for(case)))
     if kind == "ledger":
         return ledger_case_passed(expect)
+    if kind == "capture":
+        return capture_case_passed(expect)
+    if kind == "ocr":
+        return ocr_case_passed(expect)
+    if kind == "wallet":
+        return wallet_case_passed(expect)
     return trip_case_passed(expect, audit_delivery_rows(rows_for(case)))
 
 

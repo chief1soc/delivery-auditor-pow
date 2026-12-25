@@ -1,28 +1,23 @@
 # True Miles
 
-True Miles is a local Python auditor for Uber Eats and DoorDash trips. It checks payout rows, compares quoted miles with driven miles, clusters hazard reports, logs distracting app events, and caps any review claim at a percentage of lost wages.
+True Miles is a local proof-of-work auditor for Uber Eats and DoorDash trips. It checks payout rows, compares quoted miles with driven miles, reads driver-saved screenshots, locks the confirmed record, and can pay a sample stipend from a local wallet.
 
 The GitHub repo is still `delivery-auditor-pow`. True Miles is the product name.
 
-It does not open Uber or DoorDash, and it does not overlay those apps. You feed it files you export or type yourself. No third-party packages. Python 3 is enough.
+It does not open Uber or DoorDash, and it does not overlay those apps. The wallet and payouts in this repo are sample proof-of-work only. They do not move real money.
 
 ## 30-second explanation
 
-A San Antonio offer said 4.1 miles for $6.09. The drive was 10.16 miles and paid about $6.40. Pay barely moved, miles more than doubled. True Miles flags that gap, shows the lost wages, and keeps any claim from paying more than 10% of those lost wages.
+A San Antonio offer said 4.1 miles for $6.09. The drive was 10.16 miles and paid about $6.40. Pay barely moved, miles more than doubled. True Miles flags that gap, shows the calculated unpaid amount if the quoted rate had followed the real miles, and keeps any sample claim from paying more than 10% of that gap.
 
 ## What it does
 
-A driver or reviewer drops in a CSV with trip payouts and miles. The auditor:
-
-- Normalizes headers and money formatting such as `$22.00`
-- Rejects missing, non-numeric, or non-finite values
-- Blocks zero or negative miles and negative payouts
-- Warns on duplicate trips and low yield
-- Warns on phantom mileage when driven miles jump past quoted miles without matching pay
-- Ignores free-text notes so a note cannot change the math
-- Prints a JSON summary and exits `1` if any row is blocked
-
-Optional companion files can cluster hazard reports and log UX distraction events.
+- Audits a trip CSV
+- Reads offer and completion screenshots
+- Asks the driver to confirm the numbers
+- Locks the original screenshots with timestamps and fingerprints
+- Caps a sample claim at 10% of the calculated gap
+- Pays that sample stipend from a local proof-of-work wallet
 
 ## Run it
 
@@ -31,33 +26,39 @@ python3 auditor.py sample.csv
 python3 run_evals.py
 ```
 
-Full packet, including hazards, UX logs, and capped claims:
+Read the sample screenshots:
+
+```bash
+python3 capture.py --trip-id T-SA --offer sample_evidence/T-SA-offer.png --completion sample_evidence/T-SA-completion.png --read
+```
+
+Confirm and lock the record:
+
+```bash
+python3 capture.py --trip-id T-SA --offer sample_evidence/T-SA-offer.png --completion sample_evidence/T-SA-completion.png --date 2026-12-25 --pickup-area "Culebra Rd Whataburger" --dropoff-area "Pyrite Cyn" --confirm
+```
+
+Pay the sample stipend after corroboration:
+
+```bash
+python3 payout.py sample.csv --trip-id T-SA --corroborated
+```
+
+Full packet:
 
 ```bash
 python3 watch.py sample.csv --hazards sample_hazards.csv --ux sample_ux.csv
 ```
 
-`sample.csv` is supposed to fail. It contains a missing payout, zero miles, a low-yield trip, a duplicate, and the San Antonio phantom-mileage case. A clean file exits `0`. A blocked file exits `1`. A missing or empty file exits `2`.
-
-Optional floor:
-
-```bash
-python3 auditor.py sample.csv --min-per-mile 1.25
-```
+`sample.csv` is supposed to fail. A clean file exits `0`. A blocked file exits `1`. A missing or empty file exits `2`.
 
 ## CSV format
 
 Required columns: `payout`, `miles`
 
-Optional columns: `trip_id`, `date`, `notes`, `quoted_payout`, `quoted_miles`, `platform`
+Optional columns: `trip_id`, `date`, `platform`, `notes`, `quoted_payout`, `quoted_miles`, `base_pay`, `tip`, `duration_sec`, `pickup_area`, `dropoff_area`, `route_note`
 
-```csv
-trip_id,date,payout,miles,quoted_payout,quoted_miles,notes
-T-1,2026-12-19,12.50,6.2,,,normal run
-T-SA,2026-12-25,6.40,10.16,6.09,4.1,quoted 4.1 mi, driven 10.16 mi
-```
-
-`payout` and `miles` are the final / driven numbers. `quoted_payout` and `quoted_miles` are the offer numbers, when you have them.
+Do not put a customer name, phone number, or full home address in the file.
 
 ## Flags
 
@@ -69,39 +70,27 @@ T-SA,2026-12-25,6.40,10.16,6.09,4.1,quoted 4.1 mi, driven 10.16 mi
 | `LOW_YIELD` | warn | Pay per mile is below the floor, default `$1.00/mi` |
 | `PHANTOM_MILEAGE` | warn | Driven miles beat quoted miles by 1.5 mi or 15%, and pay did not keep up |
 
-Phantom-mileage math also reports extra miles, quoted `$ / mi`, effective `$ / mi`, and lost wages versus a proportional payout.
-
 ## Sample result
 
-`python3 auditor.py sample.csv` currently reports 5 valid trips, 2 block flags, and 4 warnings, then exits `1`. The San Antonio row is one of those warnings: 10.16 driven miles versus 4.10 quoted miles, `$0.63/mi`. Lost wages on that trip are about `$8.69`.
+`python3 auditor.py sample.csv` currently reports 5 valid trips, 2 block flags, and 4 warnings, then exits `1`. The San Antonio row is 10.16 driven miles versus 4.10 quoted miles, `$0.63/mi`.
 
-## Hazard and UX files
+The calculated gap on that trip is about `$8.69`. That is not cash taken out of the `$6.40` payout. It is the difference between `$6.40` and what the trip would have paid if the quoted `$1.49/mi` rate had covered all 10.16 driven miles.
 
-`sample_hazards.csv` uses `zone_id`, `segment`, `tag`, and `u_turn_or_reversal_count`. A segment becomes a bad map node after 2 reports, or after 2 reversals.
+## Screenshot reading
 
-`sample_ux.csv` uses `event_type`: `offer_obscured_turn` or `pause_buried`.
+The driver takes two screenshots. True Miles reads them with the Mac screenshot reader, then waits for confirmation. After `--confirm`, it copies the originals into `records/<trip_id>/`, stores a SHA-256 fingerprint for each file, and writes `record.json`. Real records stay local. `records/` is gitignored.
 
-## Ledger and claim cap
+## Sample wallet and payouts
 
-`ledger.py` tracks a discrepancy credit through `pending_review` → `verified` → `redeemable` → `paid_out`. Verification needs corroboration and respects daily and weekly caps.
-
-A claim cannot exceed 10% of that trip's lost wages. On the San Antonio sample, lost wages are `$8.69`, so the claim cap is `$0.87`. A `$0.88` claim is rejected. This is a local record only. It does not send money.
-
-Change the cap with:
-
-```bash
-python3 watch.py sample.csv --claim-percent 0.25
-```
+`payout.py` uses a local sample wallet that starts at `$25.00`. On the San Antonio trip, the 10% cap is `$0.87`, so a corroborated payout leaves `$24.13` in the sample wallet. This is proof-of-work bookkeeping. It does not send real money and it does not recover funds from Uber or DoorDash.
 
 ## Evals
-
-`evals.jsonl` covers the original payout checks plus phantom mileage, a fairly paid longer route, hazard clustering, UX logging, ledger rules, and the lost-wage claim cap.
 
 ```bash
 python3 run_evals.py
 ```
 
-Run `python3 run_evals.py` after any change. All 16 fixtures should pass.
+Run `python3 run_evals.py` after any change. All 21 fixtures should pass.
 
 ## Why this exists
 

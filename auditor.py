@@ -172,8 +172,20 @@ def audit_delivery_rows(
         trip_detail: Dict[str, Any] = {
             "row_index": idx,
             "trip_id": trip_id,
+            "date": str(row.get("date") or "").strip(),
+            "platform": str(row.get("platform") or "").strip(),
             "payout": round(pay, 2),
             "miles": round(miles, 2),
+            "quoted_payout": quoted_payout,
+            "quoted_miles": quoted_miles,
+            "base_pay": parse_float(row.get("base_pay")),
+            "tip": parse_float(row.get("tip")),
+            "duration_sec": parse_float(row.get("duration_sec") or row.get("duration")),
+            "pickup_area": str(row.get("pickup_area") or "").strip(),
+            "dropoff_area": str(row.get("dropoff_area") or "").strip(),
+            "route_note": str(row.get("route_note") or "").strip(),
+            "offer_screenshot": str(row.get("offer_screenshot") or "").strip(),
+            "completion_screenshot": str(row.get("completion_screenshot") or "").strip(),
             "rate_per_mi": round(pay / miles, 2),
         }
 

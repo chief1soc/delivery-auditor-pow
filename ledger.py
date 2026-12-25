@@ -132,8 +132,18 @@ def export_packet(
         safe_trips.append(
             {
                 "trip_id": trip.get("trip_id"),
+                "date": trip.get("date"),
+                "platform": trip.get("platform"),
                 "payout": trip.get("payout"),
                 "miles": trip.get("miles"),
+                "quoted_payout": trip.get("quoted_payout"),
+                "quoted_miles": trip.get("quoted_miles"),
+                "base_pay": trip.get("base_pay"),
+                "tip": trip.get("tip"),
+                "duration_sec": trip.get("duration_sec"),
+                "pickup_area": trip.get("pickup_area"),
+                "dropoff_area": trip.get("dropoff_area"),
+                "route_note": trip.get("route_note"),
                 "rate_per_mi": trip.get("rate_per_mi"),
                 "phantom_mileage": trip.get("phantom_mileage"),
             }

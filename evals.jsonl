@@ -14,3 +14,8 @@
 {"id":"ledger_needs_corroboration","kind":"ledger","expect":"ledger_blocks_uncorroborated"}
 {"id":"ledger_happy_path","kind":"ledger","expect":"ledger_paid_out"}
 {"id":"ledger_claim_cap","kind":"ledger","expect":"ledger_claim_cap"}
+{"id":"trip_keeps_platform","input":{"trip_id":"T-SA","platform":"uber_eats","date":"2026-12-25","payout":"6.40","miles":"10.16","quoted_payout":"6.09","quoted_miles":"4.1","pickup_area":"Culebra Rd Whataburger","dropoff_area":"Pyrite Cyn"},"expect":"trip_fields_kept"}
+{"id":"capture_locks_screenshots","kind":"capture","expect":"capture_hashed"}
+{"id":"ocr_reads_sample_screenshots","kind":"ocr","expect":"ocr_sample_trip"}
+{"id":"wallet_pays_capped_stipend","kind":"wallet","expect":"wallet_paid"}
+{"id":"wallet_blocks_uncorroborated","kind":"wallet","expect":"wallet_needs_corroboration"}
