@@ -8,6 +8,9 @@ from typing import Any, Dict, Optional
 from auditor import parse_float
 
 
+MATCH_FIELDS = ("quoted_miles", "quoted_payout", "miles", "payout")
+
+
 ROOT = Path(__file__).resolve().parent
 OCR_SCRIPT = ROOT / "scripts" / "ocr_image.swift"
 OCR_BIN = ROOT / ".tools" / "ocr_image"
@@ -96,6 +99,24 @@ def parse_trip_text(text: str) -> Dict[str, Any]:
         "duration_sec": duration_sec,
         "raw_text": text,
     }
+
+
+def numbers_match(left: Any, right: Any) -> bool:
+    first = parse_float(left)
+    second = parse_float(right)
+    if first is None or second is None:
+        return False
+    return round(first, 2) == round(second, 2)
+
+
+def fields_match_ocr(fields: Dict[str, Any], extracted: Dict[str, Any]) -> list:
+    reasons = []
+    for name in MATCH_FIELDS:
+        if extracted.get(name) is None:
+            reasons.append(f"Screenshot reader did not find {name}.")
+        elif not numbers_match(fields.get(name), extracted.get(name)):
+            reasons.append(f"Confirmed {name} does not match the screenshots.")
+    return reasons
 
 
 def read_trip_screenshots(offer: Path, completion: Path) -> Dict[str, Any]:

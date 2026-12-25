@@ -4,9 +4,10 @@ from pathlib import Path
 
 from auditor import audit_delivery_rows
 from capture import capture_trip, file_sha256, lawyer_packet
+from corroborate import CorroborationError, corroborate_trip, require_corroboration
 from hazards import aggregate_hazards
 from ledger import LedgerError, advance_entry, claim_cap, new_entry
-from ocr import read_trip_screenshots
+from ocr import fields_match_ocr, read_trip_screenshots
 from ux_log import audit_ux_events
 from wallet import new_wallet, pay_driver
 
@@ -163,6 +164,96 @@ def ocr_case_passed(expect: str) -> bool:
     )
 
 
+def _lock_sample_trip(records_dir: Path, trip_id: str = "T-SA-EVAL") -> dict:
+    return capture_trip(
+        trip_id,
+        ROOT / "sample_evidence" / "T-SA-offer.png",
+        ROOT / "sample_evidence" / "T-SA-completion.png",
+        {
+            "platform": "uber_eats",
+            "date": "2026-12-25",
+            "quoted_miles": 4.1,
+            "quoted_payout": 6.09,
+            "miles": 10.16,
+            "payout": 6.40,
+            "pickup_area": "Culebra Rd Whataburger",
+            "dropoff_area": "Pyrite Cyn",
+        },
+        records_dir=records_dir,
+    )
+
+
+def _sample_trip() -> dict:
+    result = audit_delivery_rows(
+        [
+            {
+                "trip_id": "T-SA-EVAL",
+                "payout": "6.40",
+                "miles": "10.16",
+                "quoted_payout": "6.09",
+                "quoted_miles": "4.1",
+            }
+        ]
+    )
+    return result["trips"][0]
+
+
+def corroboration_case_passed(expect: str) -> bool:
+    records_dir = ROOT / ".eval-records"
+    if expect == "corroboration_ok":
+        _lock_sample_trip(records_dir)
+        check = corroborate_trip(_sample_trip(), records_dir=records_dir)
+        return check["corroborated"] is True and check["reasons"] == [] and check["lost_wages"] == 8.69
+    if expect == "corroboration_needs_record":
+        check = corroborate_trip(
+            {
+                "trip_id": "T-SA-MISSING",
+                "payout": 6.40,
+                "miles": 10.16,
+                "quoted_payout": 6.09,
+                "quoted_miles": 4.1,
+                "phantom_mileage": {"variance_delta_usd": -8.69},
+            },
+            records_dir=records_dir,
+        )
+        return check["corroborated"] is False and "No locked screenshot record for this trip." in check["reasons"]
+    if expect == "corroboration_csv_mismatch":
+        _lock_sample_trip(records_dir)
+        trip = _sample_trip()
+        trip["miles"] = 12.0
+        check = corroborate_trip(trip, records_dir=records_dir)
+        return check["corroborated"] is False and any("CSV miles" in reason for reason in check["reasons"])
+    if expect == "corroboration_ocr_mismatch":
+        extracted = read_trip_screenshots(
+            ROOT / "sample_evidence" / "T-SA-offer.png",
+            ROOT / "sample_evidence" / "T-SA-completion.png",
+        )
+        reasons = fields_match_ocr(
+            {"quoted_miles": 4.1, "quoted_payout": 6.09, "miles": 8.0, "payout": 6.40},
+            extracted,
+        )
+        return any("miles" in reason for reason in reasons)
+    if expect == "payout_needs_proof":
+        wallet = new_wallet(25.00)
+        try:
+            require_corroboration(
+                {
+                    "trip_id": "T-SA-MISSING",
+                    "payout": 6.40,
+                    "miles": 10.16,
+                    "quoted_payout": 6.09,
+                    "quoted_miles": 4.1,
+                    "phantom_mileage": {"variance_delta_usd": -8.69},
+                },
+                records_dir=records_dir,
+            )
+            pay_driver(wallet, "T-SA-MISSING", lost_wages=8.69, corroborated=True)
+        except CorroborationError:
+            return wallet["balance"] == 25.00 and wallet["payouts"] == []
+        return False
+    return False
+
+
 def wallet_case_passed(expect: str) -> bool:
     if expect == "wallet_paid":
         wallet = new_wallet(25.00)
@@ -198,6 +289,8 @@ def case_passed(case: dict) -> bool:
         return ocr_case_passed(expect)
     if kind == "wallet":
         return wallet_case_passed(expect)
+    if kind == "corroboration":
+        return corroboration_case_passed(expect)
     return trip_case_passed(expect, audit_delivery_rows(rows_for(case)))
 
 

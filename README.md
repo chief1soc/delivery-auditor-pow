@@ -1,6 +1,6 @@
 # True Miles
 
-True Miles is a local proof-of-work auditor for Uber Eats and DoorDash trips. It checks payout rows, compares quoted miles with driven miles, reads driver-saved screenshots, locks the confirmed record, and can pay a sample stipend from a local wallet.
+True Miles is a local proof-of-work auditor for Uber Eats and DoorDash trips. It checks payout rows, compares quoted miles with driven miles, reads driver-saved screenshots, locks the confirmed record, and pays a sample stipend only after that proof checks out.
 
 The GitHub repo is still `delivery-auditor-pow`. True Miles is the product name.
 
@@ -16,6 +16,7 @@ A San Antonio offer said 4.1 miles for $6.09. The drive was 10.16 miles and paid
 - Reads offer and completion screenshots
 - Asks the driver to confirm the numbers
 - Locks the original screenshots with timestamps and fingerprints
+- Corroborates a claim only when the locked screenshots, confirmed numbers, CSV row, and quoted-versus-driven gap all match
 - Caps a sample claim at 10% of the calculated gap
 - Pays that sample stipend from a local proof-of-work wallet
 
@@ -38,10 +39,11 @@ Confirm and lock the record:
 python3 capture.py --trip-id T-SA --offer sample_evidence/T-SA-offer.png --completion sample_evidence/T-SA-completion.png --date 2026-12-25 --pickup-area "Culebra Rd Whataburger" --dropoff-area "Pyrite Cyn" --confirm
 ```
 
-Pay the sample stipend after corroboration:
+Check corroboration, then pay the sample stipend:
 
 ```bash
-python3 payout.py sample.csv --trip-id T-SA --corroborated
+python3 corroborate.py sample.csv --trip-id T-SA
+python3 payout.py sample.csv --trip-id T-SA
 ```
 
 Full packet:
@@ -78,7 +80,18 @@ The calculated gap on that trip is about `$8.69`. That is not cash taken out of 
 
 ## Screenshot reading
 
-The driver takes two screenshots. True Miles reads them with the Mac screenshot reader, then waits for confirmation. After `--confirm`, it copies the originals into `records/<trip_id>/`, stores a SHA-256 fingerprint for each file, and writes `record.json`. Real records stay local. `records/` is gitignored.
+The driver takes two screenshots. True Miles reads them with the Mac screenshot reader, then waits for confirmation. After `--confirm`, it copies the originals into `records/<trip_id>/`, stores a SHA-256 fingerprint for each file, and writes `record.json`. Confirming numbers that do not match the screenshots will not lock the record. Real records stay local. `records/` is gitignored.
+
+## Corroboration
+
+A sample payout no longer depends on a `--corroborated` switch. `corroborate.py` checks four things:
+
+- The offer and completion screenshots are locked, and the files still match their fingerprints
+- The confirmed miles and pay match what the screenshot reader finds
+- The CSV row matches the locked record
+- The trip still shows a quoted-versus-driven pay gap
+
+If any check fails, the sample wallet does not pay.
 
 ## Sample wallet and payouts
 
@@ -90,7 +103,7 @@ The driver takes two screenshots. True Miles reads them with the Mac screenshot 
 python3 run_evals.py
 ```
 
-Run `python3 run_evals.py` after any change. All 21 fixtures should pass.
+Run `python3 run_evals.py` after any change. All 26 fixtures should pass.
 
 ## Why this exists
 

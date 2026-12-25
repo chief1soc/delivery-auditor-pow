@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from ocr import OcrError, read_trip_screenshots
+from ocr import OcrError, fields_match_ocr, read_trip_screenshots
 
 
 ROOT = Path(__file__).resolve().parent
@@ -80,6 +80,7 @@ def capture_trip(
         "notes": str(fields.get("notes") or "").strip(),
         "offer_screenshot": offer_meta,
         "completion_screenshot": completion_meta,
+        "ocr": fields.get("ocr") or {},
         "driver_confirmed": True,
     }
     record_path = trip_dir / "record.json"
@@ -158,26 +159,41 @@ def main() -> int:
         print("Review the screenshot numbers, then rerun with --confirm to lock the record.", file=sys.stderr)
         return 0
 
+    confirmed = {
+        "platform": args.platform or extracted.get("platform"),
+        "date": args.date,
+        "quoted_miles": args.quoted_miles if args.quoted_miles is not None else extracted.get("quoted_miles"),
+        "quoted_payout": args.quoted_payout if args.quoted_payout is not None else extracted.get("quoted_payout"),
+        "miles": args.miles if args.miles is not None else extracted.get("miles"),
+        "payout": args.payout if args.payout is not None else extracted.get("payout"),
+        "base_pay": args.base_pay,
+        "tip": args.tip,
+        "duration_sec": args.duration_sec if args.duration_sec is not None else extracted.get("duration_sec"),
+        "pickup_area": args.pickup_area,
+        "dropoff_area": args.dropoff_area,
+        "route_note": args.route_note,
+        "notes": args.notes,
+        "ocr": {
+            "quoted_miles": extracted.get("quoted_miles"),
+            "quoted_payout": extracted.get("quoted_payout"),
+            "miles": extracted.get("miles"),
+            "payout": extracted.get("payout"),
+            "duration_sec": extracted.get("duration_sec"),
+            "trip_id": extracted.get("trip_id"),
+            "platform": extracted.get("platform"),
+        },
+    }
+    mismatches = fields_match_ocr(confirmed, extracted)
+    if mismatches:
+        print(" ".join(mismatches), file=sys.stderr)
+        return 1
+
     try:
         record = capture_trip(
             args.trip_id,
             Path(args.offer),
             Path(args.completion),
-            {
-                "platform": args.platform or extracted.get("platform"),
-                "date": args.date,
-                "quoted_miles": args.quoted_miles if args.quoted_miles is not None else extracted.get("quoted_miles"),
-                "quoted_payout": args.quoted_payout if args.quoted_payout is not None else extracted.get("quoted_payout"),
-                "miles": args.miles if args.miles is not None else extracted.get("miles"),
-                "payout": args.payout if args.payout is not None else extracted.get("payout"),
-                "base_pay": args.base_pay,
-                "tip": args.tip,
-                "duration_sec": args.duration_sec if args.duration_sec is not None else extracted.get("duration_sec"),
-                "pickup_area": args.pickup_area,
-                "dropoff_area": args.dropoff_area,
-                "route_note": args.route_note,
-                "notes": args.notes,
-            },
+            confirmed,
             records_dir=Path(args.records_dir),
         )
     except CaptureError as exc:

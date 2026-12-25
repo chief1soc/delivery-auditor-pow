@@ -19,3 +19,8 @@
 {"id":"ocr_reads_sample_screenshots","kind":"ocr","expect":"ocr_sample_trip"}
 {"id":"wallet_pays_capped_stipend","kind":"wallet","expect":"wallet_paid"}
 {"id":"wallet_blocks_uncorroborated","kind":"wallet","expect":"wallet_needs_corroboration"}
+{"id":"corroboration_passes_locked_trip","kind":"corroboration","expect":"corroboration_ok"}
+{"id":"corroboration_needs_screenshots","kind":"corroboration","expect":"corroboration_needs_record"}
+{"id":"corroboration_blocks_csv_mismatch","kind":"corroboration","expect":"corroboration_csv_mismatch"}
+{"id":"corroboration_blocks_ocr_mismatch","kind":"corroboration","expect":"corroboration_ocr_mismatch"}
+{"id":"payout_requires_locked_proof","kind":"corroboration","expect":"payout_needs_proof"}

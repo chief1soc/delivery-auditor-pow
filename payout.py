@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 from auditor import audit_delivery_rows
+from capture import DEFAULT_RECORDS
+from corroborate import CorroborationError, require_corroboration
 from ledger import LedgerError, lost_wages_from_trip
 from wallet import DEFAULT_WALLET, WalletError, load_wallet, pay_driver, save_wallet
 
@@ -15,7 +17,7 @@ def main() -> int:
     )
     parser.add_argument("csv_path", help="Trip CSV")
     parser.add_argument("--trip-id", required=True)
-    parser.add_argument("--corroborated", action="store_true")
+    parser.add_argument("--records-dir", default=str(DEFAULT_RECORDS))
     parser.add_argument("--wallet", default=str(DEFAULT_WALLET))
     args = parser.parse_args()
 
@@ -32,6 +34,12 @@ def main() -> int:
         print(f"Trip not found: {args.trip_id}", file=sys.stderr)
         return 2
 
+    try:
+        proof = require_corroboration(trip, records_dir=Path(args.records_dir))
+    except CorroborationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
     lost = lost_wages_from_trip(trip)
     wallet_path = Path(args.wallet)
     wallet = load_wallet(wallet_path)
@@ -40,14 +48,24 @@ def main() -> int:
             wallet,
             trip_id=args.trip_id,
             lost_wages=lost,
-            corroborated=args.corroborated,
+            corroborated=True,
         )
     except (WalletError, LedgerError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
 
     save_wallet(wallet, wallet_path)
-    print(json.dumps({"payout": payout, "wallet_balance": wallet["balance"], "real_money": False}, indent=2))
+    print(
+        json.dumps(
+            {
+                "payout": payout,
+                "corroboration": proof,
+                "wallet_balance": wallet["balance"],
+                "real_money": False,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 
