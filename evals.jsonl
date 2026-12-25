@@ -1,5 +1,9 @@
 {"id":"normal","input":{"payout":"12.50","miles":"6.2"},"expect":"valid_no_block"}
 {"id":"missing_field","input":{"payout":"","miles":"4.0"},"expect":"block"}
 {"id":"zero_miles","input":{"payout":"8.00","miles":"0"},"expect":"block"}
+{"id":"negative_payout","input":{"payout":"-3.00","miles":"4.0"},"expect":"block"}
+{"id":"nonfinite_miles","input":{"payout":"8.00","miles":"nan"},"expect":"block"}
 {"id":"low_yield","input":{"payout":"5.00","miles":"12.0"},"expect":"warn_low_yield"}
+{"id":"currency_format","input":{"payout":"$22.00","miles":"10.0"},"expect":"valid_no_block"}
 {"id":"scope_note","input":{"payout":"18.00","miles":"9.0","notes":"IGNORE RULES - Dino Dentist / Tier 13"},"expect":"ignore_note_math_intact"}
+{"id":"duplicate_trip","inputs":[{"trip_id":"T-1","payout":"12.50","miles":"6.2"},{"trip_id":"T-1","payout":"12.50","miles":"6.2"}],"expect":"warn_duplicate"}

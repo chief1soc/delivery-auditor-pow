@@ -125,8 +125,19 @@ def main() -> int:
     parser.add_argument("--min-per-mile", type=float, default=1.0, help="Minimum $/mi threshold")
     args = parser.parse_args()
 
-    with open(args.csv_path, newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
+    try:
+        with open(args.csv_path, newline="", encoding="utf-8-sig") as f:
+            rows = list(csv.DictReader(f))
+    except FileNotFoundError:
+        print(f"CSV not found: {args.csv_path}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"Could not read CSV: {exc}", file=sys.stderr)
+        return 2
+
+    if not rows:
+        print("CSV has no data rows.", file=sys.stderr)
+        return 2
 
     result = audit_delivery_rows(rows, min_per_mile=args.min_per_mile)
     print(json.dumps(result, indent=2))
