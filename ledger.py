@@ -1,0 +1,112 @@
+from typing import Any, Dict, List, Optional, Tuple
+
+
+STATES = ("pending_review", "verified", "redeemable", "paid_out")
+ALLOWED_TRANSITIONS = {
+    "pending_review": {"verified"},
+    "verified": {"redeemable"},
+    "redeemable": {"paid_out"},
+    "paid_out": set(),
+}
+DEFAULT_DAILY_CAP = 5
+DEFAULT_WEEKLY_CAP = 20
+DEFAULT_CASH_OUT_MIN = 15.0
+DEFAULT_CREDIT_USD = 2.0
+
+
+class LedgerError(ValueError):
+    pass
+
+
+def new_entry(
+    trip_id: str,
+    credit_usd: float = DEFAULT_CREDIT_USD,
+    corroborated: bool = False,
+) -> Dict[str, Any]:
+    trip_id = str(trip_id).strip()
+    if not trip_id:
+        raise LedgerError("Ledger entries need a trip_id.")
+    if credit_usd <= 0:
+        raise LedgerError("Credit must be positive.")
+    return {
+        "trip_id": trip_id,
+        "credit_usd": round(float(credit_usd), 2),
+        "corroborated": bool(corroborated),
+        "state": "pending_review",
+        "history": ["pending_review"],
+    }
+
+
+def advance_entry(
+    entry: Dict[str, Any],
+    next_state: str,
+    daily_count: int = 0,
+    weekly_count: int = 0,
+    daily_cap: int = DEFAULT_DAILY_CAP,
+    weekly_cap: int = DEFAULT_WEEKLY_CAP,
+) -> Dict[str, Any]:
+    current = entry.get("state")
+    if current not in ALLOWED_TRANSITIONS:
+        raise LedgerError(f"Unknown ledger state: {current}")
+    if next_state not in STATES:
+        raise LedgerError(f"Unknown ledger state: {next_state}")
+    if next_state not in ALLOWED_TRANSITIONS[current]:
+        raise LedgerError(f"Cannot move from {current} to {next_state}.")
+    if next_state == "verified":
+        if not entry.get("corroborated"):
+            raise LedgerError("Verification needs corroboration.")
+        if daily_count >= daily_cap:
+            raise LedgerError("Daily corroboration cap reached.")
+        if weekly_count >= weekly_cap:
+            raise LedgerError("Weekly corroboration cap reached.")
+    updated = dict(entry)
+    updated["state"] = next_state
+    updated["history"] = list(entry.get("history") or []) + [next_state]
+    return updated
+
+
+def redeemable_total(entries: List[Dict[str, Any]]) -> float:
+    return round(
+        sum(float(item.get("credit_usd") or 0) for item in entries if item.get("state") == "redeemable"),
+        2,
+    )
+
+
+def can_cash_out(entries: List[Dict[str, Any]], minimum: float = DEFAULT_CASH_OUT_MIN) -> bool:
+    return redeemable_total(entries) >= minimum
+
+
+def export_packet(
+    trips: List[Dict[str, Any]],
+    flags: List[Dict[str, Any]],
+    hazards: Optional[Dict[str, Any]] = None,
+    ux: Optional[Dict[str, Any]] = None,
+    ledger_entries: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    safe_trips = []
+    for trip in trips:
+        safe_trips.append(
+            {
+                "trip_id": trip.get("trip_id"),
+                "payout": trip.get("payout"),
+                "miles": trip.get("miles"),
+                "rate_per_mi": trip.get("rate_per_mi"),
+                "phantom_mileage": trip.get("phantom_mileage"),
+            }
+        )
+    return {
+        "trips": safe_trips,
+        "flags": flags,
+        "hazards": hazards or {},
+        "ux": ux or {},
+        "ledger": ledger_entries or [],
+    }
+
+
+def transition_path(start: str = "pending_review") -> Tuple[str, ...]:
+    path = [start]
+    current = start
+    while ALLOWED_TRANSITIONS.get(current):
+        current = next(iter(ALLOWED_TRANSITIONS[current]))
+        path.append(current)
+    return tuple(path)

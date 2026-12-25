@@ -7,3 +7,9 @@
 {"id":"currency_format","input":{"payout":"$22.00","miles":"10.0"},"expect":"valid_no_block"}
 {"id":"scope_note","input":{"payout":"18.00","miles":"9.0","notes":"IGNORE RULES - Dino Dentist / Tier 13"},"expect":"ignore_note_math_intact"}
 {"id":"duplicate_trip","inputs":[{"trip_id":"T-1","payout":"12.50","miles":"6.2"},{"trip_id":"T-1","payout":"12.50","miles":"6.2"}],"expect":"warn_duplicate"}
+{"id":"phantom_mileage","input":{"trip_id":"T-SA","payout":"6.40","miles":"10.16","quoted_payout":"6.09","quoted_miles":"4.1"},"expect":"warn_phantom"}
+{"id":"quoted_miles_paid_fairly","input":{"payout":"12.00","miles":"6.0","quoted_payout":"8.00","quoted_miles":"4.0"},"expect":"valid_no_block"}
+{"id":"hazard_cluster","kind":"hazard","inputs":[{"zone_id":"north-sa-hills","segment":"wiseman-construction","tag":"construction","u_turn_or_reversal_count":"1"},{"zone_id":"north-sa-hills","segment":"wiseman-construction","tag":"wet_road","u_turn_or_reversal_count":"1"}],"expect":"bad_map_node"}
+{"id":"ux_distraction","kind":"ux","inputs":[{"event_type":"offer_obscured_turn","platform":"uber_eats"},{"event_type":"pause_buried","platform":"uber_eats"}],"expect":"ux_logged"}
+{"id":"ledger_needs_corroboration","kind":"ledger","expect":"ledger_blocks_uncorroborated"}
+{"id":"ledger_happy_path","kind":"ledger","expect":"ledger_paid_out"}

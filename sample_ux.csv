@@ -1,0 +1,4 @@
+trip_id,platform,event_type,notes
+T-SA,uber_eats,offer_obscured_turn,offer card covered the turn
+T-SA,uber_eats,pause_buried,pause new requests sat behind extra tabs
+T-5,doordash,pause_buried,stop requests took extra taps

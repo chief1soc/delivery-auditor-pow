@@ -1,8 +1,9 @@
-trip_id,date,payout,miles,notes
-T-1,2026-12-19,12.50,6.2,normal run
-T-2,2026-12-19,,4.0,missing payout
-T-3,2026-12-19,8.00,0,zero miles
-T-4,2026-12-19,5.00,12.0,low yield
-T-5,2026-12-19,18.00,9.0,notes are ignored by the math
-T-1,2026-12-19,12.50,6.2,duplicate of T-1
-T-6,2026-12-20,$22.00,10.0,currency formatting
+trip_id,date,payout,miles,quoted_payout,quoted_miles,notes
+T-1,2026-12-19,12.50,6.2,,,normal run
+T-2,2026-12-19,,4.0,,,missing payout
+T-3,2026-12-19,8.00,0,,,zero miles
+T-4,2026-12-19,5.00,12.0,,,low yield
+T-5,2026-12-19,18.00,9.0,,,notes are ignored by the math
+T-1,2026-12-19,12.50,6.2,,,duplicate of T-1
+T-6,2026-12-20,$22.00,10.0,,,currency formatting
+T-SA,2026-12-25,6.40,10.16,6.09,4.1,San Antonio Whataburger to Pyrite Cyn

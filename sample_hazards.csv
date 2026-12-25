@@ -1,0 +1,5 @@
+trip_id,zone_id,segment,tag,u_turn_or_reversal_count,notes
+T-SA,north-sa-hills,wiseman-construction,construction,1,narrow one-lane construction
+T-SA,north-sa-hills,wiseman-construction,wet_road,1,hazardous in rain
+T-SA,north-sa-hills,wiseman-construction,one_lane,0,funneled off the quoted route
+T-7,culebra,culebra-12000,other,0,single report stays below the cluster threshold

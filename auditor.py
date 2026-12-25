@@ -7,6 +7,11 @@ from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 
+PHANTOM_MILE_DELTA = 1.5
+PHANTOM_MILE_RATIO = 1.15
+PAY_KEEP_UP_RATIO = 0.90
+
+
 @dataclass
 class AuditFlag:
     row_index: int
@@ -32,11 +37,69 @@ def normalize_row(row: Dict[str, Any]) -> Dict[str, Any]:
     return {str(k).strip().lower(): v for k, v in row.items() if k is not None}
 
 
+def _quoted_values(row: Dict[str, Any]) -> Tuple[Optional[float], Optional[float], bool]:
+    quoted_miles_raw = row.get("quoted_miles")
+    quoted_payout_raw = row.get("quoted_payout")
+    has_quoted = any(
+        str(value).strip() != ""
+        for value in (quoted_miles_raw, quoted_payout_raw)
+        if value is not None
+    )
+    return parse_float(quoted_miles_raw), parse_float(quoted_payout_raw), has_quoted
+
+
+def phantom_mileage_metrics(
+    quoted_miles: float,
+    actual_miles: float,
+    quoted_payout: Optional[float],
+    actual_payout: float,
+) -> Dict[str, float]:
+    uncompensated = actual_miles - quoted_miles
+    quoted_rate = (quoted_payout / quoted_miles) if quoted_payout is not None and quoted_miles > 0 else 0.0
+    effective_rate = actual_payout / actual_miles if actual_miles > 0 else 0.0
+    expected_pay = (
+        quoted_payout * (actual_miles / quoted_miles)
+        if quoted_payout is not None and quoted_miles > 0
+        else actual_payout
+    )
+    return {
+        "quoted_miles": round(quoted_miles, 2),
+        "actual_miles": round(actual_miles, 2),
+        "uncompensated_miles": round(uncompensated, 2),
+        "quoted_rate_per_mi": round(quoted_rate, 2),
+        "effective_rate_per_mi": round(effective_rate, 2),
+        "variance_delta_usd": round(actual_payout - expected_pay, 2),
+        "mile_ratio": round(actual_miles / quoted_miles, 3) if quoted_miles > 0 else 0.0,
+    }
+
+
+def is_phantom_mileage(
+    quoted_miles: float,
+    actual_miles: float,
+    quoted_payout: Optional[float],
+    actual_payout: float,
+    mile_delta: float = PHANTOM_MILE_DELTA,
+    mile_ratio: float = PHANTOM_MILE_RATIO,
+) -> bool:
+    if quoted_miles <= 0:
+        return False
+    delta = actual_miles - quoted_miles
+    ratio = actual_miles / quoted_miles
+    distance_jump = delta >= mile_delta or ratio >= mile_ratio
+    if not distance_jump:
+        return False
+    if quoted_payout is None or quoted_payout <= 0:
+        return True
+    pay_ratio = actual_payout / quoted_payout
+    return pay_ratio < (ratio * PAY_KEEP_UP_RATIO)
+
+
 def audit_delivery_rows(
     rows: List[Dict[str, Any]],
     min_per_mile: float = 1.0,
 ) -> Dict[str, Any]:
     flags: List[AuditFlag] = []
+    trips: List[Dict[str, Any]] = []
     seen: Set[Tuple[Any, ...]] = set()
     valid_rows = 0
     total_pay = 0.0
@@ -46,6 +109,7 @@ def audit_delivery_rows(
         row = normalize_row(raw_row)
         pay = parse_float(row.get("payout"))
         miles = parse_float(row.get("miles"))
+        quoted_miles, quoted_payout, has_quoted = _quoted_values(row)
 
         trip_id = str(row.get("trip_id") or "").strip()
         if trip_id:
@@ -89,10 +153,29 @@ def audit_delivery_rows(
             )
             continue
 
+        if has_quoted and (quoted_miles is None or quoted_miles <= 0):
+            flags.append(
+                AuditFlag(
+                    idx,
+                    "MISSING_OR_NONFINITE",
+                    "block",
+                    "Quoted miles are missing, non-numeric, or not positive.",
+                )
+            )
+            continue
+
         seen.add(key)
         valid_rows += 1
         total_pay += pay
         total_miles += miles
+
+        trip_detail: Dict[str, Any] = {
+            "row_index": idx,
+            "trip_id": trip_id,
+            "payout": round(pay, 2),
+            "miles": round(miles, 2),
+            "rate_per_mi": round(pay / miles, 2),
+        }
 
         ratio = pay / miles
         if ratio < min_per_mile:
@@ -105,6 +188,26 @@ def audit_delivery_rows(
                 )
             )
 
+        if quoted_miles is not None:
+            metrics = phantom_mileage_metrics(quoted_miles, miles, quoted_payout, pay)
+            trip_detail["phantom_mileage"] = metrics
+            if is_phantom_mileage(quoted_miles, miles, quoted_payout, pay):
+                flags.append(
+                    AuditFlag(
+                        idx,
+                        "PHANTOM_MILEAGE",
+                        "warn",
+                        (
+                            f"Driven {metrics['actual_miles']:.2f} mi vs quoted "
+                            f"{metrics['quoted_miles']:.2f} mi "
+                            f"({metrics['uncompensated_miles']:.2f} extra miles) "
+                            f"without matching pay."
+                        ),
+                    )
+                )
+
+        trips.append(trip_detail)
+
     blended_rate = (total_pay / total_miles) if total_miles > 0 else 0.0
     return {
         "summary": {
@@ -116,6 +219,7 @@ def audit_delivery_rows(
             "flags_count": len(flags),
         },
         "flags": [asdict(f) for f in flags],
+        "trips": trips,
     }
 
 
