@@ -13,3 +13,4 @@
 {"id":"ux_distraction","kind":"ux","inputs":[{"event_type":"offer_obscured_turn","platform":"uber_eats"},{"event_type":"pause_buried","platform":"uber_eats"}],"expect":"ux_logged"}
 {"id":"ledger_needs_corroboration","kind":"ledger","expect":"ledger_blocks_uncorroborated"}
 {"id":"ledger_happy_path","kind":"ledger","expect":"ledger_paid_out"}
+{"id":"ledger_claim_cap","kind":"ledger","expect":"ledger_claim_cap"}

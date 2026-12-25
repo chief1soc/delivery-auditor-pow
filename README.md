@@ -1,10 +1,14 @@
-# Delivery Auditor
+# True Miles
 
-A local Python tool that checks delivery trips for bad payout rows, low pay per mile, and phantom miles. It can also cluster hazard reports, log distracting app events, and keep a simple review ledger.
+True Miles is a local Python auditor for Uber Eats and DoorDash trips. It checks payout rows, compares quoted miles with driven miles, clusters hazard reports, logs distracting app events, and caps any review claim at a percentage of lost wages.
 
-This repo started as a CSV payout checker. It now covers the fuller driver-audit idea: quoted miles versus driven miles, dangerous road segments, and UX friction. It does not open Uber or DoorDash, and it does not overlay those apps. You feed it files you export or type yourself.
+The GitHub repo is still `delivery-auditor-pow`. True Miles is the product name.
 
-No third-party packages. Python 3 is enough.
+It does not open Uber or DoorDash, and it does not overlay those apps. You feed it files you export or type yourself. No third-party packages. Python 3 is enough.
+
+## 30-second explanation
+
+A San Antonio offer said 4.1 miles for $6.09. The drive was 10.16 miles and paid about $6.40. Pay barely moved, miles more than doubled. True Miles flags that gap, shows the lost wages, and keeps any claim from paying more than 25% of those lost wages.
 
 ## What it does
 
@@ -27,7 +31,7 @@ python3 auditor.py sample.csv
 python3 run_evals.py
 ```
 
-Full packet, including hazards and UX logs:
+Full packet, including hazards, UX logs, and capped claims:
 
 ```bash
 python3 watch.py sample.csv --hazards sample_hazards.csv --ux sample_ux.csv
@@ -45,7 +49,7 @@ python3 auditor.py sample.csv --min-per-mile 1.25
 
 Required columns: `payout`, `miles`
 
-Optional columns: `trip_id`, `date`, `notes`, `quoted_payout`, `quoted_miles`
+Optional columns: `trip_id`, `date`, `notes`, `quoted_payout`, `quoted_miles`, `platform`
 
 ```csv
 trip_id,date,payout,miles,quoted_payout,quoted_miles,notes
@@ -65,11 +69,11 @@ T-SA,2026-12-25,6.40,10.16,6.09,4.1,quoted 4.1 mi, driven 10.16 mi
 | `LOW_YIELD` | warn | Pay per mile is below the floor, default `$1.00/mi` |
 | `PHANTOM_MILEAGE` | warn | Driven miles beat quoted miles by 1.5 mi or 15%, and pay did not keep up |
 
-Phantom-mileage math also reports extra miles, quoted `$ / mi`, effective `$ / mi`, and the pay gap versus a proportional payout.
+Phantom-mileage math also reports extra miles, quoted `$ / mi`, effective `$ / mi`, and lost wages versus a proportional payout.
 
 ## Sample result
 
-`python3 auditor.py sample.csv` currently reports 5 valid trips, 2 block flags, and 4 warnings, then exits `1`. The San Antonio row is one of those warnings: 10.16 driven miles versus 4.10 quoted miles, `$0.63/mi`.
+`python3 auditor.py sample.csv` currently reports 5 valid trips, 2 block flags, and 4 warnings, then exits `1`. The San Antonio row is one of those warnings: 10.16 driven miles versus 4.10 quoted miles, `$0.63/mi`. Lost wages on that trip are about `$8.69`.
 
 ## Hazard and UX files
 
@@ -77,20 +81,28 @@ Phantom-mileage math also reports extra miles, quoted `$ / mi`, effective `$ / m
 
 `sample_ux.csv` uses `event_type`: `offer_obscured_turn` or `pause_buried`.
 
-## Ledger
+## Ledger and claim cap
 
-`ledger.py` tracks a discrepancy credit through `pending_review` → `verified` → `redeemable` → `paid_out`. Verification needs corroboration and respects daily and weekly caps. This is a local record only. It does not send money.
+`ledger.py` tracks a discrepancy credit through `pending_review` → `verified` → `redeemable` → `paid_out`. Verification needs corroboration and respects daily and weekly caps.
+
+A claim cannot exceed 25% of that trip's lost wages. On the San Antonio sample, lost wages are `$8.69`, so the claim cap is `$2.17`. A `$2.18` claim is rejected. This is a local record only. It does not send money.
+
+Change the cap with:
+
+```bash
+python3 watch.py sample.csv --claim-percent 0.10
+```
 
 ## Evals
 
-`evals.jsonl` covers the original payout checks plus phantom mileage, a fairly paid longer route, hazard clustering, UX logging, and ledger rules.
+`evals.jsonl` covers the original payout checks plus phantom mileage, a fairly paid longer route, hazard clustering, UX logging, ledger rules, and the lost-wage claim cap.
 
 ```bash
 python3 run_evals.py
 ```
 
-Run `python3 run_evals.py` after any change. All 15 fixtures should pass.
+Run `python3 run_evals.py` after any change. All 16 fixtures should pass.
 
 ## Why this exists
 
-Delivery payouts are easy to misread in a spreadsheet. A quoted 4.1-mile offer can become a 10-mile drive with almost no extra pay. This tool makes those checks explicit, repeatable, and hard to game with a note in the margin.
+Delivery payouts are easy to misread in a spreadsheet. A quoted 4.1-mile offer can become a 10-mile drive with almost no extra pay. True Miles makes those checks explicit, repeatable, and hard to game with a note in the margin.

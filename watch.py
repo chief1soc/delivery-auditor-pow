@@ -6,7 +6,7 @@ from pathlib import Path
 
 from auditor import audit_delivery_rows
 from hazards import aggregate_hazards, load_hazard_csv
-from ledger import export_packet
+from ledger import DEFAULT_CLAIM_PERCENT, claims_from_trips, export_packet
 from ux_log import audit_ux_events, load_ux_csv
 
 
@@ -23,6 +23,12 @@ def main() -> int:
     parser.add_argument("--hazards", help="Optional hazard CSV")
     parser.add_argument("--ux", help="Optional UX distraction CSV")
     parser.add_argument("--min-per-mile", type=float, default=1.0)
+    parser.add_argument(
+        "--claim-percent",
+        type=float,
+        default=DEFAULT_CLAIM_PERCENT,
+        help="Maximum claim as a share of lost wages, default 0.25",
+    )
     parser.add_argument("--export", help="Write an anonymized JSON packet to this path")
     args = parser.parse_args()
 
@@ -42,10 +48,12 @@ def main() -> int:
     trip_result = audit_delivery_rows(trip_rows, min_per_mile=args.min_per_mile)
     hazard_result = aggregate_hazards(load_hazard_csv(args.hazards)) if args.hazards else None
     ux_result = audit_ux_events(load_ux_csv(args.ux)) if args.ux else None
+    ledger_entries = claims_from_trips(trip_result["trips"], claim_percent=args.claim_percent)
     packet = {
         "trips": trip_result,
         "hazards": hazard_result,
         "ux": ux_result,
+        "ledger": ledger_entries,
     }
     print(json.dumps(packet, indent=2))
 
@@ -55,6 +63,7 @@ def main() -> int:
             trip_result["flags"],
             hazards=hazard_result,
             ux=ux_result,
+            ledger_entries=ledger_entries,
         )
         Path(args.export).write_text(json.dumps(export, indent=2) + "\n", encoding="utf-8")
 

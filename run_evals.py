@@ -4,7 +4,7 @@ from pathlib import Path
 
 from auditor import audit_delivery_rows
 from hazards import aggregate_hazards
-from ledger import LedgerError, advance_entry, new_entry
+from ledger import LedgerError, advance_entry, claim_cap, new_entry
 from ux_log import audit_ux_events
 
 ROOT = Path(__file__).resolve().parent
@@ -71,14 +71,14 @@ def ux_case_passed(expect: str, result: dict) -> bool:
 
 def ledger_case_passed(expect: str) -> bool:
     if expect == "ledger_blocks_uncorroborated":
-        entry = new_entry("T-SA", corroborated=False)
+        entry = new_entry("T-SA", lost_wages=8.69, corroborated=False)
         try:
             advance_entry(entry, "verified")
         except LedgerError:
             return entry["state"] == "pending_review"
         return False
     if expect == "ledger_paid_out":
-        entry = new_entry("T-SA", corroborated=True)
+        entry = new_entry("T-SA", lost_wages=8.69, corroborated=True)
         entry = advance_entry(entry, "verified")
         entry = advance_entry(entry, "redeemable")
         entry = advance_entry(entry, "paid_out")
@@ -88,6 +88,14 @@ def ledger_case_passed(expect: str) -> bool:
             "redeemable",
             "paid_out",
         ]
+    if expect == "ledger_claim_cap":
+        cap = claim_cap(8.69, 0.25)
+        entry = new_entry("T-SA", lost_wages=8.69, claim_percent=0.25)
+        try:
+            new_entry("T-SA", lost_wages=8.69, claim_percent=0.25, requested_credit=2.18)
+        except LedgerError:
+            return cap == 2.17 and entry["credit_usd"] == 2.17 and entry["claim_cap_usd"] == 2.17
+        return False
     return False
 
 

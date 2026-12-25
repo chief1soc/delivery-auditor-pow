@@ -11,30 +11,74 @@ ALLOWED_TRANSITIONS = {
 DEFAULT_DAILY_CAP = 5
 DEFAULT_WEEKLY_CAP = 20
 DEFAULT_CASH_OUT_MIN = 15.0
-DEFAULT_CREDIT_USD = 2.0
+DEFAULT_CLAIM_PERCENT = 0.25
 
 
 class LedgerError(ValueError):
     pass
 
 
+def lost_wages_from_trip(trip: Dict[str, Any]) -> float:
+    metrics = trip.get("phantom_mileage") or {}
+    variance = metrics.get("variance_delta_usd")
+    if variance is None:
+        return 0.0
+    return round(max(0.0, -float(variance)), 2)
+
+
+def claim_cap(lost_wages: float, claim_percent: float = DEFAULT_CLAIM_PERCENT) -> float:
+    if claim_percent <= 0 or claim_percent > 1:
+        raise LedgerError("Claim percent must be between 0 and 1.")
+    if lost_wages <= 0:
+        return 0.0
+    return round(float(lost_wages) * float(claim_percent), 2)
+
+
 def new_entry(
     trip_id: str,
-    credit_usd: float = DEFAULT_CREDIT_USD,
+    lost_wages: float,
+    claim_percent: float = DEFAULT_CLAIM_PERCENT,
+    requested_credit: Optional[float] = None,
     corroborated: bool = False,
 ) -> Dict[str, Any]:
     trip_id = str(trip_id).strip()
     if not trip_id:
         raise LedgerError("Ledger entries need a trip_id.")
-    if credit_usd <= 0:
+    lost_wages = round(float(lost_wages), 2)
+    cap = claim_cap(lost_wages, claim_percent)
+    if cap <= 0:
+        raise LedgerError("A claim needs lost wages above zero.")
+    credit = cap if requested_credit is None else round(float(requested_credit), 2)
+    if credit <= 0:
         raise LedgerError("Credit must be positive.")
+    if credit > cap:
+        raise LedgerError(
+            f"Claim ${credit:.2f} exceeds the {claim_percent:.0%} lost-wage cap of ${cap:.2f}."
+        )
     return {
         "trip_id": trip_id,
-        "credit_usd": round(float(credit_usd), 2),
+        "lost_wages": lost_wages,
+        "claim_percent": claim_percent,
+        "claim_cap_usd": cap,
+        "credit_usd": credit,
         "corroborated": bool(corroborated),
         "state": "pending_review",
         "history": ["pending_review"],
     }
+
+
+def claims_from_trips(
+    trips: List[Dict[str, Any]],
+    claim_percent: float = DEFAULT_CLAIM_PERCENT,
+) -> List[Dict[str, Any]]:
+    entries: List[Dict[str, Any]] = []
+    for trip in trips:
+        lost = lost_wages_from_trip(trip)
+        if lost <= 0:
+            continue
+        trip_id = str(trip.get("trip_id") or f"row-{trip.get('row_index')}").strip()
+        entries.append(new_entry(trip_id, lost_wages=lost, claim_percent=claim_percent))
+    return entries
 
 
 def advance_entry(
