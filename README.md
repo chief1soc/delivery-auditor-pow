@@ -108,3 +108,7 @@ Run `python3 run_evals.py` after any change. All 26 fixtures should pass.
 ## Why this exists
 
 Delivery payouts are easy to misread in a spreadsheet. A quoted 4.1-mile offer can become a 10-mile drive with almost no extra pay. True Miles makes those checks explicit, repeatable, and hard to game with a note in the margin.
+## Roadmap
+- **Community data layer (planned):** Optional, anonymized uploads of corroborated mileage gaps and verified road hazards so drivers in the same city can build a shared ground-truth map of construction detours, damaged or impassable roads, and underpaid routes.
+- **Proof & privacy standards:** Community submissions will require the same screenshot-corroboration checks to keep bad data out, and will never include customer names, phone numbers, or full home addresses.
+- **Hyper-local rollout:** Intended to start with dense driver coverage in a single market (such as San Antonio) before expanding further.
